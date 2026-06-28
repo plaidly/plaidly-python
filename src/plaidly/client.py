@@ -13,7 +13,10 @@ from .models import (
     PaymentMethod,
     PaymentMethodInfo,
     PaymentSession,
+    Payout,
     Rate,
+    Transaction,
+    Wallet,
 )
 
 _RETRY_STATUS = {500, 502, 503, 504}
@@ -92,6 +95,8 @@ class PlaidlyClient:
         )
         self.payment_sessions = PaymentSessionsAPI(self._http)
         self.merchants = MerchantsAPI(self._http)
+        self.payouts = PayoutsAPI(self._http)
+        self.wallets = WalletsAPI(self._http)
 
     def payment_methods(self) -> list[PaymentMethodInfo]:
         """List enabled payment methods (chain/token combinations)."""
@@ -245,3 +250,78 @@ class MerchantsAPI:
         """Return the authenticated merchant's profile."""
         body = _unwrap(_request(self._http, "GET", "/v1/me"))
         return Merchant.from_dict(body)
+
+
+class PayoutsAPI:
+    """Operations on payouts (moving settled balances to external wallets)."""
+
+    def __init__(self, http: httpx.Client) -> None:
+        self._http = http
+
+    def request(
+        self,
+        destination_address: str,
+        amount: float,
+        token_symbol: str,
+        network: str,
+    ) -> Payout:
+        """Request a payout to an external blockchain address.
+
+        ``POST /v1/payouts``
+
+        Args:
+            destination_address: Blockchain address to send the payout to.
+            amount: Amount to pay out.
+            token_symbol: Token symbol (e.g. ``"USDC"``, ``"ETH"``).
+            network: Blockchain network (e.g. ``"ethereum"``, ``"solana"``).
+        """
+        payload: dict[str, Any] = {
+            "destination_address": destination_address,
+            "amount": amount,
+            "token_symbol": token_symbol,
+            "network": network,
+        }
+        body = _unwrap(_request(self._http, "POST", "/v1/payouts", json=payload))
+        return Payout.from_dict(body)
+
+    def get(self, payout_id: str) -> Payout:
+        """Fetch a payout by ID. ``GET /v1/payouts/{payout_id}``."""
+        body = _unwrap(_request(self._http, "GET", f"/v1/payouts/{payout_id}"))
+        return Payout.from_dict(body)
+
+
+class WalletsAPI:
+    """Operations on custodial wallets."""
+
+    def __init__(self, http: httpx.Client) -> None:
+        self._http = http
+
+    def create(self, user_id: str, chain: str, token: str) -> Wallet:
+        """Create a custodial wallet. ``POST /v1/wallets``."""
+        payload: dict[str, Any] = {
+            "user_id": user_id,
+            "chain": chain,
+            "token": token,
+        }
+        body = _unwrap(_request(self._http, "POST", "/v1/wallets", json=payload))
+        return Wallet.from_dict(body)
+
+    def list(self) -> list[Wallet]:
+        """List all wallets for the authenticated merchant. ``GET /v1/wallets``."""
+        body = _unwrap(_request(self._http, "GET", "/v1/wallets"))
+        return [Wallet.from_dict(w) for w in (body or [])]
+
+    def get(self, wallet_id: str) -> Wallet:
+        """Fetch a wallet by ID. ``GET /v1/wallets/{wallet_id}``."""
+        body = _unwrap(_request(self._http, "GET", f"/v1/wallets/{wallet_id}"))
+        return Wallet.from_dict(body)
+
+    def transactions(self, wallet_id: str) -> list[Transaction]:
+        """List transactions for a wallet.
+
+        ``GET /v1/wallets/{wallet_id}/transactions``
+        """
+        body = _unwrap(
+            _request(self._http, "GET", f"/v1/wallets/{wallet_id}/transactions")
+        )
+        return [Transaction.from_dict(t) for t in (body or [])]

@@ -12,9 +12,12 @@ from plaidly import (
     Merchant,
     PaymentMethodInfo,
     PaymentSession,
+    Payout,
     PlaidlyClient,
     PlaidlyError,
     Rate,
+    Transaction,
+    Wallet,
 )
 
 BASE_URL = "https://api.test.plaidly.io"
@@ -58,6 +61,8 @@ def make_client(
     )
     client.payment_sessions._http = client._http
     client.merchants._http = client._http
+    client.payouts._http = client._http
+    client.wallets._http = client._http
     return client
 
 
@@ -255,6 +260,157 @@ def test_get_me() -> None:
 
     assert merchant.id == "m_1"
     assert merchant.api_key is None
+
+
+def test_request_payout() -> None:
+    captured: dict[str, Any] = {}
+    payout_body = {
+        "id": "po_1",
+        "merchant_id": "m_1",
+        "destination_address": "0xabc",
+        "amount": 25.0,
+        "token_symbol": "USDC",
+        "network": "ethereum",
+        "status": "pending",
+        "requested_at": "2026-01-01T00:00:00Z",
+    }
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        captured["method"] = request.method
+        captured["path"] = request.url.path
+        captured["body"] = json.loads(request.content)
+        return json_response(201, payout_body)
+
+    with make_client(handler) as client:
+        payout = client.payouts.request(
+            destination_address="0xabc",
+            amount=25.0,
+            token_symbol="USDC",
+            network="ethereum",
+        )
+
+    assert captured["method"] == "POST"
+    assert captured["path"] == "/v1/payouts"
+    assert captured["body"] == {
+        "destination_address": "0xabc",
+        "amount": 25.0,
+        "token_symbol": "USDC",
+        "network": "ethereum",
+    }
+    assert isinstance(payout, Payout)
+    assert payout.id == "po_1"
+    assert payout.status == "pending"
+
+
+def test_get_payout() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert request.method == "GET"
+        assert request.url.path == "/v1/payouts/po_1"
+        return json_response(
+            200,
+            {
+                "id": "po_1",
+                "merchant_id": "m_1",
+                "destination_address": "0xabc",
+                "amount": 25.0,
+                "token_symbol": "USDC",
+                "network": "ethereum",
+                "status": "completed",
+                "requested_at": "2026-01-01T00:00:00Z",
+                "tx_hash": "0xdeadbeef",
+                "sent_at": "2026-01-01T00:05:00Z",
+            },
+        )
+
+    with make_client(handler) as client:
+        payout = client.payouts.get("po_1")
+
+    assert payout.status == "completed"
+    assert payout.tx_hash == "0xdeadbeef"
+    assert payout.sent_at == "2026-01-01T00:05:00Z"
+
+
+WALLET_BODY: dict[str, Any] = {
+    "id": "w_1",
+    "network": "ethereum",
+    "address": "0xwallet",
+    "private_key_encrypted": "enc",
+    "type": "session",
+    "created_at": "2026-01-01T00:00:00Z",
+    "assigned_session_id": "ps_abc123",
+}
+
+
+def test_create_wallet() -> None:
+    captured: dict[str, Any] = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        captured["path"] = request.url.path
+        captured["body"] = json.loads(request.content)
+        return json_response(201, WALLET_BODY)
+
+    with make_client(handler) as client:
+        wallet = client.wallets.create(user_id="u_1", chain="ethereum", token="USDC")
+
+    assert captured["path"] == "/v1/wallets"
+    assert captured["body"] == {"user_id": "u_1", "chain": "ethereum", "token": "USDC"}
+    assert isinstance(wallet, Wallet)
+    assert wallet.id == "w_1"
+    assert wallet.type == "session"
+    assert wallet.assigned_session_id == "ps_abc123"
+
+
+def test_list_wallets() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert request.method == "GET"
+        assert request.url.path == "/v1/wallets"
+        return json_response(200, [WALLET_BODY])
+
+    with make_client(handler) as client:
+        wallets = client.wallets.list()
+
+    assert len(wallets) == 1
+    assert wallets[0].address == "0xwallet"
+
+
+def test_get_wallet() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert request.url.path == "/v1/wallets/w_1"
+        return json_response(200, WALLET_BODY)
+
+    with make_client(handler) as client:
+        wallet = client.wallets.get("w_1")
+
+    assert wallet.id == "w_1"
+
+
+def test_wallet_transactions() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert request.url.path == "/v1/wallets/w_1/transactions"
+        return json_response(
+            200,
+            [
+                {
+                    "id": "tx_1",
+                    "tx_hash": "0xhash",
+                    "session_id": "ps_abc123",
+                    "network": "ethereum",
+                    "token_symbol": "USDC",
+                    "amount": 100.0,
+                    "detected_at": "2026-01-01T00:00:00Z",
+                    "confirmed": True,
+                    "block_number": 12345,
+                }
+            ],
+        )
+
+    with make_client(handler) as client:
+        txs = client.wallets.transactions("w_1")
+
+    assert len(txs) == 1
+    assert isinstance(txs[0], Transaction)
+    assert txs[0].confirmed is True
+    assert txs[0].block_number == 12345
 
 
 def test_error_mapping_with_body() -> None:
