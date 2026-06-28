@@ -167,3 +167,96 @@ class Merchant:
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> "Merchant":
         return cls(**_filtered(cls, data))
+
+
+@dataclass(frozen=True)
+class Payout:
+    """A payout returned by ``POST /v1/payouts`` or ``GET /v1/payouts/{id}``."""
+
+    id: str
+    merchant_id: str
+    destination_address: str
+    amount: float
+    token_symbol: str
+    network: str
+    status: str
+    requested_at: str
+    tx_hash: Optional[str] = None
+    sent_at: Optional[str] = None
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> "Payout":
+        return cls(
+            id=str(data.get("id", "")),
+            merchant_id=str(data.get("merchant_id", "")),
+            destination_address=str(data.get("destination_address", "")),
+            amount=float(data.get("amount", 0) or 0),
+            token_symbol=str(data.get("token_symbol", "")),
+            network=str(data.get("network", "")),
+            status=str(data.get("status", "")),
+            requested_at=str(data.get("requested_at", "")),
+            tx_hash=data.get("tx_hash"),
+            sent_at=data.get("sent_at"),
+        )
+
+
+@dataclass(frozen=True)
+class Wallet:
+    """A custodial wallet returned by the ``/v1/wallets`` endpoints."""
+
+    id: str
+    network: str
+    address: str
+    private_key_encrypted: str
+    type: str
+    created_at: str
+    assigned_session_id: Optional[str] = None
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> "Wallet":
+        return cls(
+            id=str(data.get("id", "")),
+            network=str(data.get("network", "")),
+            address=str(data.get("address", "")),
+            private_key_encrypted=str(data.get("private_key_encrypted", "")),
+            type=str(data.get("type", "")),
+            created_at=str(data.get("created_at", "")),
+            assigned_session_id=data.get("assigned_session_id"),
+        )
+
+
+@dataclass(frozen=True)
+class Transaction:
+    """An on-chain transaction from ``GET /v1/wallets/{id}/transactions``."""
+
+    id: str
+    tx_hash: str
+    session_id: str
+    network: str
+    token_symbol: str
+    amount: float
+    detected_at: str
+    confirmed: bool
+    from_address: Optional[str] = None
+    to_address: Optional[str] = None
+    block_number: Optional[int] = None
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> "Transaction":
+        return cls(
+            id=str(data.get("id", "")),
+            tx_hash=str(data.get("tx_hash", "")),
+            session_id=str(data.get("session_id", "")),
+            network=str(data.get("network", "")),
+            token_symbol=str(data.get("token_symbol", "")),
+            amount=float(data.get("amount", 0) or 0),
+            detected_at=str(data.get("detected_at", "")),
+            confirmed=bool(data.get("confirmed", False)),
+            from_address=data.get("from_address"),
+            to_address=data.get("to_address"),
+            block_number=(
+                int(data["block_number"])
+                if data.get("block_number") is not None
+                else None
+            ),
+        )
