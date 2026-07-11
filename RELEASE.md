@@ -21,6 +21,12 @@ If you prefer an API token instead of OIDC, set `PYPI_API_TOKEN` as a secret
 and switch the publish step to `twine upload` (see `plaidly-sdk-tg`'s workflow
 for that pattern).
 
+Until the trusted publisher above is registered, the workflow's PyPI upload
+step is gated on the repository variable `PYPI_TRUSTED_PUBLISHING == 'true'`
+and is skipped (green, not red) on every tag push. Registering the PyPI
+trusted publisher for plaidly-python and setting repo variable
+`PYPI_TRUSTED_PUBLISHING=true` enables the upload step.
+
 ## Cutting a release
 
 1. Bump `version` in `pyproject.toml` **and** `__version__` in
