@@ -177,6 +177,7 @@ class Payout:
     merchant_id: str
     destination_address: str
     amount: float
+    chain: str
     token_symbol: str
     network: str
     status: str
@@ -191,6 +192,7 @@ class Payout:
             merchant_id=str(data.get("merchant_id", "")),
             destination_address=str(data.get("destination_address", "")),
             amount=float(data.get("amount", 0) or 0),
+            chain=str(data["chain"]),
             token_symbol=str(data.get("token_symbol", "")),
             network=str(data.get("network", "")),
             status=str(data.get("status", "")),

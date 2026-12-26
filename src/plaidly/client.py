@@ -262,6 +262,7 @@ class PayoutsAPI:
         self,
         destination_address: str,
         amount: float,
+        chain: str,
         token_symbol: str,
         network: str,
     ) -> Payout:
@@ -272,12 +273,14 @@ class PayoutsAPI:
         Args:
             destination_address: Blockchain address to send the payout to.
             amount: Amount to pay out.
+            chain: Blockchain to pay out on (e.g. ``"ethereum"``, ``"solana"``).
             token_symbol: Token symbol (e.g. ``"USDC"``, ``"ETH"``).
-            network: Blockchain network (e.g. ``"ethereum"``, ``"solana"``).
+            network: ``"testnet"`` or ``"mainnet"``. Mainnet moves real money.
         """
         payload: dict[str, Any] = {
             "destination_address": destination_address,
             "amount": amount,
+            "chain": chain,
             "token_symbol": token_symbol,
             "network": network,
         }
