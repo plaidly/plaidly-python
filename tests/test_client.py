@@ -475,3 +475,11 @@ def test_retry_then_success(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_missing_api_key_raises() -> None:
     with pytest.raises(ValueError):
         PlaidlyClient(api_key="")
+
+
+def test_public_calls_need_no_key() -> None:
+    headers = PlaidlyClient()._http.headers
+    assert "X-API-Key" not in headers
+    assert "Authorization" not in headers
+    with pytest.raises(ValueError):
+        PlaidlyClient(api_key="")
