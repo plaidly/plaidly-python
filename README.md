@@ -24,7 +24,7 @@ session = client.payment_sessions.create(
     amount=10.00,
     chain="solana",
     token="USDC",
-    network="mainnet",          # "mainnet" | "testnet"
+    network="testnet",          # "mainnet" | "testnet"
     expires_in="15m",
     metadata={"order_id": "1234"},
 )
@@ -72,11 +72,25 @@ client.merchants.me()
 ## Demo flow (no API key needed for the demo session)
 
 ```python
-client = PlaidlyClient(api_key="demo")
+client = PlaidlyClient()
 demo = client.payment_sessions.create_demo(chain="ethereum", token="USDC", amount=5.0)
 done = client.payment_sessions.simulate(demo.session_id)
-assert done.is_paid
+print(done.status)  # finalizing, then completed a few seconds later
 ```
+
+## Payouts
+
+```python
+payout = plaidly.payouts.request(
+    destination_address="<address>",
+    amount=5.0,
+    chain="solana",
+    token_symbol="USDC",
+    network="testnet",
+)
+```
+
+Since 0.4 `chain` is required and `network` is only `testnet` or `mainnet`.
 
 ## Error handling
 

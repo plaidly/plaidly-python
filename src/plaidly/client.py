@@ -61,6 +61,7 @@ class PlaidlyClient:
 
     Args:
         api_key: Your Plaidly API key, sent as the ``X-API-Key`` header.
+            Demo sessions and public lookups work without one.
         base_url: Override the default API base URL.
         timeout: HTTP request timeout in seconds (default: 30).
 
@@ -77,20 +78,18 @@ class PlaidlyClient:
 
     def __init__(
         self,
-        api_key: str,
+        api_key: Optional[str] = None,
         base_url: str = "https://api.plaidly.io",
         timeout: float = 30.0,
     ) -> None:
-        if not api_key:
-            raise ValueError("api_key is required")
+        if api_key == "":
+            raise ValueError("api_key is empty")
+        headers = {"Accept": "application/json", "Content-Type": "application/json"}
+        if api_key is not None:
+            headers |= {"X-API-Key": api_key, "Authorization": f"Bearer {api_key}"}
         self._http = httpx.Client(
             base_url=base_url.rstrip("/"),
-            headers={
-                "X-API-Key": api_key,
-                "Authorization": f"Bearer {api_key}",
-                "Accept": "application/json",
-                "Content-Type": "application/json",
-            },
+            headers=headers,
             timeout=timeout,
         )
         self.payment_sessions = PaymentSessionsAPI(self._http)
