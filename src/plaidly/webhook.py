@@ -10,17 +10,17 @@ from typing import Optional
 DEFAULT_TOLERANCE_SECONDS = 300
 
 
-def _parse_signature_header(header: str) -> tuple[Optional[str], Optional[str]]:
+def _parse_signature_header(header: str) -> tuple[Optional[str], list[str]]:
     """Parse a ``t=<unix>,v1=<hex>`` signature header into its parts."""
     timestamp: Optional[str] = None
-    signature: Optional[str] = None
+    signatures: list[str] = []
     for part in header.split(","):
         key, _, value = part.strip().partition("=")
         if key == "t":
             timestamp = value
         elif key == "v1":
-            signature = value
-    return timestamp, signature
+            signatures.append(value)
+    return timestamp, signatures
 
 
 def compute_signature(payload: bytes | str, secret: str, timestamp: int | str) -> str:
@@ -78,7 +78,7 @@ def verify_webhook_signature(
         return False
 
     timestamp, provided = _parse_signature_header(signature)
-    if timestamp is None or provided is None:
+    if timestamp is None or not provided:
         return False
 
     if tolerance_seconds > 0:
@@ -91,6 +91,6 @@ def verify_webhook_signature(
 
     expected = compute_signature(payload, secret, timestamp)
     try:
-        return hmac.compare_digest(provided, expected)
+        return any(hmac.compare_digest(value, expected) for value in provided)
     except (TypeError, ValueError):
         return False
