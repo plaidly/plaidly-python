@@ -269,8 +269,9 @@ def test_request_payout() -> None:
         "merchant_id": "m_1",
         "destination_address": "0xabc",
         "amount": 25.0,
+        "chain": "ethereum",
         "token_symbol": "USDC",
-        "network": "ethereum",
+        "network": "testnet",
         "status": "pending",
         "requested_at": "2026-01-01T00:00:00Z",
     }
@@ -285,8 +286,9 @@ def test_request_payout() -> None:
         payout = client.payouts.request(
             destination_address="0xabc",
             amount=25.0,
+            chain="ethereum",
             token_symbol="USDC",
-            network="ethereum",
+            network="testnet",
         )
 
     assert captured["method"] == "POST"
@@ -294,11 +296,13 @@ def test_request_payout() -> None:
     assert captured["body"] == {
         "destination_address": "0xabc",
         "amount": 25.0,
+        "chain": "ethereum",
         "token_symbol": "USDC",
-        "network": "ethereum",
+        "network": "testnet",
     }
     assert isinstance(payout, Payout)
     assert payout.id == "po_1"
+    assert payout.chain == "ethereum"
     assert payout.status == "pending"
 
 
@@ -313,8 +317,9 @@ def test_get_payout() -> None:
                 "merchant_id": "m_1",
                 "destination_address": "0xabc",
                 "amount": 25.0,
+                "chain": "ethereum",
                 "token_symbol": "USDC",
-                "network": "ethereum",
+                "network": "testnet",
                 "status": "completed",
                 "requested_at": "2026-01-01T00:00:00Z",
                 "tx_hash": "0xdeadbeef",
