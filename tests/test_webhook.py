@@ -95,3 +95,12 @@ def test_non_numeric_timestamp_rejected() -> None:
     sig = _expected(GOLDEN_BODY, secret, GOLDEN_TS)
     header = f"t=notanumber,v1={sig}"
     assert verify_webhook_signature(GOLDEN_BODY, header, secret) is False
+
+
+def test_both_secrets_work_while_a_rotation_overlaps() -> None:
+    ts = int(time.time())
+    new, old = "whsec_new", "whsec_old"
+    header = f"{_header(GOLDEN_BODY, new, ts)},v1={_expected(GOLDEN_BODY, old, ts)}"
+    assert verify_webhook_signature(GOLDEN_BODY, header, new) is True
+    assert verify_webhook_signature(GOLDEN_BODY, header, old) is True
+    assert verify_webhook_signature(GOLDEN_BODY, header, "whsec_other") is False
