@@ -13,6 +13,8 @@ pip install plaidly-python
 
 ## Quickstart
 
+Create an account and get an API key at [app.plaidly.io](https://app.plaidly.io).
+
 ```python
 import os
 from plaidly import PlaidlyClient
@@ -65,7 +67,6 @@ client.rates(symbols=["ETH", "SOL"])            # list[Rate]; stablecoins fixed 
 client.faucets()                                # dict[str, str], chain:network -> URL
 
 # Merchants
-client.merchants.register(name, webhook_url=None)   # returns api_key + webhook_secret
 client.merchants.me()
 ```
 
@@ -81,7 +82,7 @@ print(done.status)  # finalizing, then completed a few seconds later
 ## Payouts
 
 ```python
-payout = plaidly.payouts.request(
+payout = client.payouts.request(
     destination_address="<address>",
     amount=5.0,
     chain="solana",
@@ -125,7 +126,7 @@ def webhook():
     valid = verify_webhook_signature(
         payload=request.get_data(),                      # raw, unmodified body
         signature=request.headers["X-Plaidly-Signature"],
-        secret=os.environ["PLAIDLY_WEBHOOK_SECRET"],     # from merchant registration
+        secret=os.environ["PLAIDLY_WEBHOOK_SECRET"],   
     )
     if not valid:
         return "invalid signature", 403
