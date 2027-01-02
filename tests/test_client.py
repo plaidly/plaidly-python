@@ -87,6 +87,7 @@ def test_create_payment_session() -> None:
             amount=100.0,
             chain="solana",
             token="USDC",
+            network="mainnet",
             metadata={"order_id": "42"},
         )
 
@@ -483,3 +484,55 @@ def test_public_calls_need_no_key() -> None:
     assert "Authorization" not in headers
     with pytest.raises(ValueError):
         PlaidlyClient(api_key="")
+
+
+@pytest.mark.parametrize("failure", ["timeout", "502"])
+@pytest.mark.parametrize("call", ["payout", "session"])
+def test_retry_repeats_the_idempotency_key(
+    monkeypatch: pytest.MonkeyPatch, failure: str, call: str
+) -> None:
+    monkeypatch.setattr("plaidly.client.time.sleep", lambda _s: None)
+    keys: list[str] = []
+    payout = {
+        "id": "po_1",
+        "merchant_id": "m_1",
+        "destination_address": "0xabc",
+        "amount": 1.0,
+        "chain": "solana",
+        "token_symbol": "USDC",
+        "network": "testnet",
+        "status": "pending",
+        "requested_at": "2026-01-01T00:00:00Z",
+    }
+    answer = SESSION_BODY if call == "session" else payout
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        keys.append(request.headers["Idempotency-Key"])
+        if len(keys) > 1:
+            return json_response(201, answer)
+        if failure == "timeout":
+            raise httpx.ReadTimeout("no answer")
+        return json_response(502, {})
+
+    with make_client(handler) as client:
+
+        def send(**extra: str) -> None:
+            if call == "payout":
+                client.payouts.request("0xabc", 1.0, "solana", "USDC", "testnet", **extra)
+            else:
+                client.payment_sessions.create(1.0, "solana", "USDC", "testnet", **extra)
+
+        send()
+        send()
+        send(idempotency_key="order-7")
+
+    assert len(keys) == 4
+    assert keys[0] == keys[1] != ""
+    assert keys[2] != keys[0]
+    assert keys[3] == "order-7"
+
+
+def test_network_has_no_default() -> None:
+    with make_client(lambda _r: json_response(201, SESSION_BODY)) as client:
+        with pytest.raises(TypeError):
+            client.payment_sessions.create(1.0, "solana", "USDC")  # type: ignore[call-arg]

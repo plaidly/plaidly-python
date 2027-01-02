@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import time
+import uuid
 from typing import Any, Optional
 
 import httpx
@@ -47,6 +48,10 @@ def _request(http: httpx.Client, method: str, path: str, **kwargs: Any) -> httpx
     )
 
 
+def _once(idempotency_key: Optional[str]) -> dict[str, str]:
+    return {"Idempotency-Key": idempotency_key or str(uuid.uuid4())}
+
+
 def _unwrap(resp: httpx.Response) -> Any:
     """Raise :class:`PlaidlyError` on non-2xx, else return the decoded JSON body."""
     if resp.status_code >= 400:
@@ -72,6 +77,7 @@ class PlaidlyClient:
             amount=100.00,
             chain="solana",
             token="USDC",
+            network="testnet",
         )
         print(session.address)
     """
@@ -142,10 +148,11 @@ class PaymentSessionsAPI:
         amount: float,
         chain: str,
         token: str,
-        network: str = "mainnet",
+        network: str,
         expires_in: str = "15m",
         method_id: int = 0,
         metadata: Optional[dict[str, Any]] = None,
+        idempotency_key: Optional[str] = None,
     ) -> PaymentSession:
         """Create a new payment session.
 
@@ -157,6 +164,8 @@ class PaymentSessionsAPI:
             expires_in: Duration until the session expires (e.g. ``"15m"``).
             method_id: ``0`` = crypto, ``1`` = fiat.
             metadata: Arbitrary key-value pairs attached to the session.
+            idempotency_key: Repeating a call with the same key returns the
+                first session. By default every call gets its own key.
         """
         payload: dict[str, Any] = {
             "amount": amount,
@@ -168,7 +177,13 @@ class PaymentSessionsAPI:
         if metadata is not None:
             payload["metadata"] = metadata
         body = _unwrap(
-            _request(self._http, "POST", "/v1/payment_sessions", json=payload)
+            _request(
+                self._http,
+                "POST",
+                "/v1/payment_sessions",
+                json=payload,
+                headers=_once(idempotency_key),
+            )
         )
         return PaymentSession.from_dict(body)
 
@@ -205,7 +220,7 @@ class PaymentSessionsAPI:
         return PaymentSession.from_dict(body)
 
     def simulate(self, session_id: str) -> PaymentSession:
-        """Instantly complete a demo/sandbox session's payment.
+        """Simulate the payment of a demo/sandbox session.
 
         Only valid for demo or sandbox sessions in a pending state.
         """
@@ -264,6 +279,7 @@ class PayoutsAPI:
         chain: str,
         token_symbol: str,
         network: str,
+        idempotency_key: Optional[str] = None,
     ) -> Payout:
         """Request a payout to an external blockchain address.
 
@@ -275,6 +291,8 @@ class PayoutsAPI:
             chain: Blockchain to pay out on (e.g. ``"ethereum"``, ``"solana"``).
             token_symbol: Token symbol (e.g. ``"USDC"``, ``"ETH"``).
             network: ``"testnet"`` or ``"mainnet"``. Mainnet moves real money.
+            idempotency_key: Repeating a call with the same key never pays
+                twice. By default every call gets its own key.
         """
         payload: dict[str, Any] = {
             "destination_address": destination_address,
@@ -283,7 +301,15 @@ class PayoutsAPI:
             "token_symbol": token_symbol,
             "network": network,
         }
-        body = _unwrap(_request(self._http, "POST", "/v1/payouts", json=payload))
+        body = _unwrap(
+            _request(
+                self._http,
+                "POST",
+                "/v1/payouts",
+                json=payload,
+                headers=_once(idempotency_key),
+            )
+        )
         return Payout.from_dict(body)
 
     def get(self, payout_id: str) -> Payout:

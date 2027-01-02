@@ -55,8 +55,9 @@ with PlaidlyClient(api_key=os.environ["PLAIDLY_API_KEY"]) as client:
 
 ```python
 # Payment sessions
-client.payment_sessions.create(amount, chain, token, network="mainnet",
-                               expires_in="15m", method_id=0, metadata=None)
+client.payment_sessions.create(amount, chain, token, network,
+                               expires_in="15m", method_id=0, metadata=None,
+                               idempotency_key=None)
 client.payment_sessions.get(session_id)
 client.payment_sessions.create_demo(chain=None, token=None, network=None, amount=None)
 client.payment_sessions.simulate(session_id)   # demo/sandbox only — instant complete
@@ -92,6 +93,14 @@ payout = client.payouts.request(
 ```
 
 Since 0.4 `chain` is required and `network` is only `testnet` or `mainnet`.
+Payment sessions have no default network any more.
+
+## Safe repeats
+
+Sessions and payouts are sent with an `Idempotency-Key`, so an automatic retry
+never creates a second one. To make your own retries safe as well, pass the same
+`idempotency_key` again, for example your order number. For
+sessions a key works for 24 hours.
 
 ## Error handling
 

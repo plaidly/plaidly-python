@@ -53,7 +53,8 @@ class PaymentSession:
     """A payment session returned by the Plaidly API.
 
     Statuses progress ``pending -> partial_paid -> paid -> finalizing ->
-    confirmed -> completed`` with terminal failures ``expired`` and ``failed``.
+    confirmed -> completed`` with terminal failures ``expired``,
+    ``failed`` and ``cancelled``.
     Treat ``completed`` or ``confirmed`` as success.
     """
 
